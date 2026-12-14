@@ -53,7 +53,7 @@ jobs:
       # output/ folders are gitignored, so a fresh checkout doesn't have them.
       - name: Create output folders
         run: |
-          for task in download-tableau clean-downloads generate-session-uid aggregate-schools compile-output-files; do
+          for task in download-tableau clean-downloads generate-session-uid aggregate-schools identify-zeros compile-output-files; do
             mkdir -p "$task/output"
           done
 

@@ -1,16 +1,16 @@
-School_Name, Short_Hand, OUSD_Code
-Chabot, Chabot, 106
-Coliseum College Prep Academy, CCPA, 232
-East Oakland PRIDE, EOP, 107
-Emerson, Emerson, 115
-Fruitvale, Fruitvale, 117
-Glenview, Glenview, 119
-Laurel, Laurel, 131
-Madison Park Primary, MPP, 154
-McClymonds,McClymonds,303
-Melrose Leadership Academy TK-5, MLP TK-5, 152
-Melrose Leadership Academy 6-8, MLP 6-8, 235
-MetWest, MetWest, 338
-Manzanita SEED, SEED, 175
-United For Success Academy, UFSA, 228
-Oakland International High School,OIHS,353
+School_Name, OUSD_Code
+Chabot, 106
+CCPA, 232
+EOP, 107
+Emerson, 115
+Fruitvale, 117
+Glenview, 119
+Laurel, 131
+Madison Park Primary, 154
+McClymonds,303
+MLA TK-5, 152
+MLA 6-8, 235
+MetWest, 338
+Manzanita SEED, 175
+UFSA, 228
+OIHS,353

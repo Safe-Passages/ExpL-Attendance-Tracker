@@ -127,7 +127,8 @@ ExpL-Attendance-Tracker/
   clean-downloads/       input/ -> 6 xlsx                      output/ 6 csv               src/main.py
   generate-session-uid/  input/ -> 6 csv + schools.csv + session_types.csv  output/sessions.csv  src/main.py
   aggregate-schools/     input/ -> 4 grade/race csv            output/ 2 attendance_by_*.csv  src/main.py
-  compile-output-files/  input/ -> sessions + 2 attendance tables  output/ (public; published as release assets)  src/main.py
+  identify-zeros/        input/ -> attendance_by_grade + sessions  output/zero_attendance_days.csv  src/main.py
+  compile-output-files/  input/ -> sessions + 2 attendance tables + zero_attendance_days  output/ (public; published as release assets)  src/main.py
   legacy/                old pipeline, frozen
 ```
 
@@ -135,8 +136,9 @@ ExpL-Attendance-Tracker/
 2. **clean-downloads**: row-level cleaning only (no aggregation, no joins). Load the 6 xlsx, drop/rename columns, `ffill`, fail on any remaining NA, rewrite `date` as ISO, add `school_code` and `session_id`, write 6 CSVs with the same stems.
 3. **generate-session-uid**: `sessions.csv` from the distinct sessions in all 6 cleaned files (fails if a session has 2+ programs or school years), plus `school_name` (`schools.csv`) and `session_type` (`session_types.csv`), each attached with `attach_one` (exactly one match or fail).
 4. **aggregate-schools**: for grade and race, stack elem_midd + high, rename to Zoho columns (fails on a duplicate `(session_id, date, label)`), add `source` and `pulled_at`.
-5. **compile-output-files**: copy `sessions.csv` and the two attendance tables into one public folder.
-6. **validate** (next, not built): hard checks; failure stops the pipeline.
+5. **identify-zeros**: session-days whose attendance_count summed over grades is 0 (`Session_id, Session_number, session_type, school_name, Date`). Only days Tableau has rows for; missing days can't appear.
+6. **compile-output-files**: copy `sessions.csv`, the two attendance tables, and `zero_attendance_days.csv` into one public folder.
+7. **validate** (next, not built): hard checks; failure stops the pipeline.
 
 - Each task folder has `input/` (only if the task has inputs), `output/`, and `src/main.py`.
 - Scripts run **from the repo root** (`.venv/bin/python <task>/src/main.py`, which is what the Makefile does); paths are root-relative (`download-tableau` uses `__file__`).

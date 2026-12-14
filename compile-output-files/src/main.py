@@ -1,7 +1,7 @@
 """Collect the public, Zoho-ready files into one folder.
 
 sessions.csv comes from generate-session-uid; the attendance tables come
-from aggregate-schools. Files are copied as is.
+from aggregate-schools; zero_attendance_days.csv comes from identify-zeros. Files are copied as is.
 """
 
 import shutil
@@ -16,6 +16,7 @@ FILES = [
     "sessions.csv",
     "attendance_by_grade.csv",
     "attendance_by_race.csv",
+    "zero_attendance_days.csv",
 ]
 
 

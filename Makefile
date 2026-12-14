@@ -3,6 +3,7 @@ PYTHON := .venv/bin/python
 .PHONY: etl download-tableau clean-downloads generate-session-uid aggregate-schools identify-zeros compile-output-files help
 
 # Run every task in order. Each task can also be run on its own.
+# .github/workflows/etl.yml runs the same tasks as separate steps; keep them in sync.
 etl: download-tableau clean-downloads generate-session-uid aggregate-schools identify-zeros compile-output-files
 
 download-tableau:

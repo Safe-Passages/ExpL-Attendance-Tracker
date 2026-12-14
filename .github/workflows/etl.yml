@@ -1,4 +1,4 @@
-# Runs the full pipeline (make etl) and publishes the Zoho-ready CSVs.
+# Runs the full pipeline (every Makefile task, one step each) and publishes the Zoho-ready CSVs.
 #
 # Zoho Analytics imports the files from the fixed `data` release:
 #   https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/<file>.csv
@@ -57,11 +57,28 @@ jobs:
             mkdir -p "$task/output"
           done
 
-      - name: Run pipeline
+      # One step per task (same order as `etl` in the Makefile; keep them in
+      # sync) so the Actions log shows which task failed.
+      - name: download-tableau
         env:
           TABLEAU_USERNAME: ${{ secrets.TABLEAU_USERNAME }}
           TABLEAU_PASSWORD: ${{ secrets.TABLEAU_PASSWORD }}
-        run: make etl
+        run: make download-tableau
+
+      - name: clean-downloads
+        run: make clean-downloads
+
+      - name: generate-session-uid
+        run: make generate-session-uid
+
+      - name: aggregate-schools
+        run: make aggregate-schools
+
+      - name: identify-zeros
+        run: make identify-zeros
+
+      - name: compile-output-files
+        run: make compile-output-files
 
       - name: Keep a copy of this run's files
         uses: actions/upload-artifact@v4

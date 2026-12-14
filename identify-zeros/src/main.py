@@ -32,6 +32,15 @@ def attach_session_info(df: pd.DataFrame, sessions: pd.DataFrame) -> pd.DataFram
     )
 
 
+def drop_grade_bands(df: pd.DataFrame) -> pd.DataFrame:
+    """Strip a trailing grade band from school_name, e.g. "MLA TK-5" -> "MLA"."""
+    df = df.copy()
+    df["school_name"] = df["school_name"].str.replace(
+        r" (TK-5|6-8|9-12)$", "", regex=True
+    )
+    return df
+
+
 def to_output_layout(df: pd.DataFrame) -> pd.DataFrame:
     """Rename and order columns for the output CSV, sorted by session then date."""
     df = df.rename(
@@ -54,6 +63,7 @@ def main():
     df = compile_per_date_session_type_data(df)
     df = keep_zero_days(df)
     df = attach_session_info(df, sessions)
+    df = drop_grade_bands(df)
     df = to_output_layout(df)
 
     df.to_csv(OUTPUT_DIR / "zero_attendance_days.csv", index=False)

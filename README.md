@@ -1,20 +1,25 @@
 # ExpL Attendance Tracker
 
 Downloads Safe Passages afterschool attendance from the OUSD Tableau Daily
-Attendance dashboards and turns it into CSV tables that Zoho Analytics imports.
-Attendance is aggregate counts only; no student-level data is written.
+Attendance dashboards and turns it into CSV tables that Zoho Analytics and Zoho
+Creator import. Attendance is aggregate counts only; no student-level data is
+written.
+
+How the whole system fits together (Tableau, this pipeline, Zoho Analytics,
+Zoho Creator), who owns what, and what to do when something breaks is in the
+[wiki](https://github.com/SafePassages/ExpL-Attendance-Tracker/wiki).
 
 The pipeline is a set of task folders run in order by `make`. Each task reads
 from its `input/` (symlinks to earlier tasks' outputs, plus hand-maintained
 lookup files) and writes only to its own `output/`.
 
 ```
-download-tableau -> clean-downloads -> generate-session-uid -> aggregate-schools -> compile-output-files
+download-tableau -> clean-downloads -> generate-session-uid -> aggregate-schools -> identify-zeros -> compile-output-files
 ```
 
 The finished files are written to **`compile-output-files/output/`** (not
 tracked in git). The scheduled GitHub workflow publishes them to the `data`
-release, which is where Zoho Analytics imports them from.
+release, which is where Zoho Analytics and Zoho Creator import them from.
 
 ## Setup
 
@@ -48,7 +53,8 @@ make download-tableau       # logs in to Tableau, downloads 6 files
 make clean-downloads        # cleans the downloads
 make generate-session-uid   # builds sessions.csv
 make aggregate-schools      # builds the attendance tables in Zoho format
-make compile-output-files   # collects the 3 public files
+make identify-zeros         # lists session-days with zero attendance
+make compile-output-files   # collects the 4 public files
 make help
 ```
 
@@ -59,13 +65,19 @@ be rerun on their own without downloading again.
 ## Output
 
 `compile-output-files/output/`, published by the workflow to the `data` release.
-Zoho Analytics imports each file by URL on a schedule:
+Zoho imports each file by URL on a schedule:
 
 ```
 https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/sessions.csv
 https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/attendance_by_grade.csv
 https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/attendance_by_race.csv
+https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/zero_attendance_days.csv
 ```
+
+- **Zoho Analytics** imports the first three daily at 9am Pacific (upsert on
+  the keys below; set the `date` format to the preset `yyyy-MM-dd`).
+- **Zoho Creator** imports `zero_attendance_days.csv` weekly, Monday 9am
+  Pacific, and emails each site's coordinators their zero-attendance dates.
 
 Use these `github.com/.../releases/download/...` URLs, never the
 `release-assets.githubusercontent.com` link they redirect to (it expires).
@@ -75,6 +87,7 @@ Use these `github.com/.../releases/download/...` URLs, never the
 | `sessions.csv` | `session_id, school_code, school_name, session_number, session_type, program, school_year` | `session_id` |
 | `attendance_by_grade.csv` | `session_id, date, grade, attendance_count, enrollment, source, pulled_at` | `session_id, date, grade` |
 | `attendance_by_race.csv` | `session_id, date, race, attendance_count, enrollment, source, pulled_at` | `session_id, date, race` |
+| `zero_attendance_days.csv` | `Session_id, Session_number, session_type, school_name, Date` | (Zoho Creator) |
 
 - A **session** is one program at one school (Tableau's Sess Num).
   `session_id` is `{school_code}-{session_number}`, e.g. `106-2627`. It links
@@ -101,13 +114,13 @@ Tableau lags real attendance by about 2-3 weeks because sites enter data late.
 
 - **When:** daily at 7am PST (15:00 UTC; 8am during daylight saving), plus on demand from the
   Actions tab ("Run workflow"). Cron is UTC only, scheduled runs can start late,
-  and they run from the default branch only. Schedule Zoho's import an hour or
-  more after the workflow.
+  and they run from the default branch only. Zoho's imports (9am Pacific) are
+  scheduled an hour or more after the workflow.
 - **Where:** only in `SafePassages/ExpL-Attendance-Tracker`. In forks the job
   is skipped.
 - **Secrets:** `TABLEAU_USERNAME` and `TABLEAU_PASSWORD` in the SafePassages
   repo (Settings -> Secrets and variables -> Actions).
-- **Output:** the three CSVs replace the files on the `data` release (created on
+- **Output:** the four CSVs replace the files on the `data` release (created on
   the first run if missing), and each run's files are kept as an artifact for
   90 days.
 - **To change the time:** edit the `cron` line (`minute hour * * *`, UTC).
@@ -156,10 +169,18 @@ For grade and race: combines the Elementary/Middle and High School files,
 renames columns to the Zoho names, and adds `source` and `pulled_at`. Stops if
 any session, date, and grade/race appears more than once.
 
+### `identify-zeros`
+
+Builds `zero_attendance_days.csv`: every session-day whose attendance summed
+over grades is 0, with the session's number, type, and school name. A zero day
+is either data that hasn't been entered yet or a day checked as a program day
+that isn't one; Zoho Creator emails these to the site coordinators to fix.
+Only days Tableau has rows for can appear.
+
 ### `compile-output-files`
 
-Copies `sessions.csv` and the two attendance tables into
-`compile-output-files/output/` (the folder the workflow publishes).
+Copies `sessions.csv`, the two attendance tables, and `zero_attendance_days.csv`
+into `compile-output-files/output/` (the folder the workflow publishes).
 
 ## Lookup files (maintained by hand)
 
@@ -172,9 +193,11 @@ copy).
 ### `schools.csv`: one row per school code
 
 ```
-School_Name, Short_Hand, OUSD_Code
-Chabot, Chabot, 106
-Coliseum College Prep Academy, CCPA, 232
+School_Name, OUSD_Code
+Chabot, 106
+CCPA, 232
+MLA TK-5, 152
+MLA 6-8, 235
 ...
 ```
 

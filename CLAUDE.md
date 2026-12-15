@@ -20,9 +20,9 @@ This repo root is where the ground-up rewrite of the ETL pipeline is built. The 
 
 One command runs: download from Tableau, clean, and write the CSV tables that Zoho Analytics imports (upserts). A GitHub Actions workflow runs it daily and publishes the tables.
 
-**Status:** `make etl` runs end to end and writes the three Zoho-ready CSVs to `compile-output-files/output/`. The remaining milestone piece is a **validate** task (section 4).
+**Status:** `make etl` runs end to end and writes the four Zoho-ready CSVs to `compile-output-files/output/`. The remaining milestone piece is a **validate** task (section 4).
 
-**Downstream (not in this repo):** Zoho Analytics pulls the CSVs from the `data` release by scheduled URL import (upsert on the keys in section 3), e.g. `https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/sessions.csv` (Brandon confirmed Zoho follows the release redirect, 2026-12-11). Zoho Creator is used only for alert emails and is fed separately, not from this upload.
+**Downstream (not in this repo):** Zoho Analytics pulls the CSVs from the `data` release by scheduled URL import (upsert on the keys in section 3), e.g. `https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/sessions.csv` (Brandon confirmed Zoho follows the release redirect, 2026-12-11). Zoho Analytics imports `sessions.csv` and the two attendance tables **daily at 9am Pacific** (date format set to the preset `yyyy-MM-dd`; letting Zoho guess caused errors). Zoho Creator (app "ExpL Attendance Tracker") imports only `zero_attendance_days.csv`, **weekly on Monday at 9am Pacific**, in one scheduled workflow that then emails each school site's coordinators (from its "Email List" form) the dashboard link and their zero-attendance dates; the zeros flag un-entered data and days wrongly checked as program days. Creator workflows have a record limit, which is why the full tables go to Analytics only. The system-level docs (owners, Zoho setup, runbook, yearly rollover) are in the GitHub wiki, cloned at `.wiki/` (gitignored; its own repo, `SafePassages/ExpL-Attendance-Tracker.wiki`).
 
 **Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, a separate enrollment table, and Azure.
 
@@ -93,7 +93,7 @@ Header-style columns (year, school, date, program) are filled only in the first 
 
 `generate-session-uid` fails loudly if any key in the data has zero or more than one row in either file (e.g. a new school or session, or a duplicate row).
 
-- **`schools.csv`**: columns `School_Name, Short_Hand, OUSD_Code` (spaces after commas; read with `skipinitialspace=True`, `dtype=str`). One row per school code; `OUSD_Code` = `school_code` (CCPA is `232`). `School_Name` feeds `school_name`.
+- **`schools.csv`**: columns `School_Name, OUSD_Code` (spaces after commas; read with `skipinitialspace=True`, `dtype=str`). One row per school code; `OUSD_Code` = `school_code` (CCPA is `232`). `School_Name` feeds `school_name`.
 - **`session_types.csv`**: columns `school_code, session_number, session_type, note, human_check`. One row per session. `session_type` must be `after_school` or `before_school`; the pipeline reads only the first three columns. First drafted by Claude from present/enrollment rates (2026-12-10), then reviewed and edited by Brandon. New session numbers (e.g. a new school year) need new rows.
 
 ## 3. Output tables
@@ -105,6 +105,7 @@ Written to `compile-output-files/output/` (gitignored since 2026-12-11; the work
 | `sessions.csv` (UID table) | `session_id, school_code, school_name, session_number, session_type, program, school_year` | `session_id` |
 | `attendance_by_grade.csv` | `session_id, date, grade, attendance_count, enrollment, source, pulled_at` | `session_id, date, grade` |
 | `attendance_by_race.csv` | `session_id, date, race, attendance_count, enrollment, source, pulled_at` | `session_id, date, race` |
+| `zero_attendance_days.csv` (Zoho Creator only) | `Session_id, Session_number, session_type, school_name, Date` | (none) |
 
 - **`session_id`** = `{school_code}-{sess_num}`, e.g. `106-2627`, `232-2628`. Built once, in `clean-downloads` (`add_session_id`); every later task just reads it. Never split an ID to recover its pieces.
 - `sessions` holds everything fixed per session; the attendance tables join to it on `session_id`.
@@ -167,6 +168,7 @@ ExpL-Attendance-Tracker/
 - 2026-12-08 / 09: audited the old scraper; built `download-tableau`, the cleaning, school-day and Zoho-layout tasks, `compile-output-files`, and the Makefile; reorganized the repo (rewrite at root, `legacy/` frozen); added pre-commit.
 - 2026-12-10 / 11: moved to a session-level model. Renamed `transform-data` -> `clean-downloads`, `generate-school-days` -> `generate-session-uid`, `zoho-layout` -> `aggregate-schools`. Added `sessions.csv` and `session_types.csv`; dropped `school_days.csv`, `attendance_by_program.csv`, `school_date_id`, and the CCPA code rule; added `enrollment`; dates are ISO; downloads run headless.
 - 2026-12-11: added the GitHub Actions workflow; outputs moved from git to the `data` release.
+- 2026-12-14: wrote the GitHub wiki (`.wiki/`); `schools.csv` dropped `Short_Hand`; `identify-zeros` output feeds Zoho Creator.
 
 **Next:**
 - Build the **validate** task (checks above) and add it to `make etl`.
